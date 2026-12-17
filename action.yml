@@ -124,8 +124,24 @@ runs:
       if: ${{ inputs.build_image != 'false' && inputs.pre_build_step }}
       shell: bash
       run: ${{ inputs.pre_build_step }}
+    - name: Set up Docker Buildx
+      if: ${{ inputs.build_image != 'false' && inputs.post_build_step == '' }}
+      id: buildx
+      uses: docker/setup-buildx-action@v4
+      with:
+        use: false
+    - name: Build and publish PHP image
+      if: ${{ inputs.build_image != 'false' && inputs.post_build_step == '' }}
+      uses: docker/build-push-action@v7
+      with:
+        builder: ${{ steps.buildx.outputs.name }}
+        context: ${{ inputs.build_context }}
+        file: ${{ inputs.dockerfile_path }}
+        target: ${{ inputs.build_target }}
+        tags: ${{ inputs.image }}
+        push: true
     - name: Build PHP image
-      if: ${{ inputs.build_image != 'false' }}
+      if: ${{ inputs.build_image != 'false' && inputs.post_build_step }}
       shell: bash
       run: docker build -t ${{ inputs.image }} -f ${{ inputs.dockerfile_path }} --target ${{ inputs.build_target }} ${{ inputs.build_context }}
     - name: Post-build step
@@ -133,7 +149,7 @@ runs:
       shell: bash
       run: ${{ inputs.post_build_step }}
     - name: Publish image
-      if: ${{ inputs.build_image != 'false' }}
+      if: ${{ inputs.build_image != 'false' && inputs.post_build_step }}
       shell: bash
       run: docker push ${{ inputs.image }}
     - name: Update ECS service
